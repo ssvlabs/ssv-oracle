@@ -7,6 +7,11 @@ eth_rpc: ""
 beacon_url: ""
 
 # Contracts (Hoodi testnet)
+# Redeployed on 2026-12-10 with an empty registry. If your oracle ran on the old
+# contract (0x58410Bef803ECd7E63B23664C586A6DB72DAf59c), start with a fresh database:
+# set a new db_path, or stop the oracle and delete the old file (`make fresh`).
+# The database checks only the chain id, so an old file keeps the old contract's
+# clusters and resumes syncing past the new contract's first events.
 ssv_contract: "0x80b1D93D1b27d0C2f6Bf11F8A29337537De575d2"
 ssv_views_contract: "0x1CF2b0faf2137CeEfC308D79b0f5ed5EF8025D64"
 ssv_contract_deploy_block: 4186799
