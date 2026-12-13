@@ -42,8 +42,10 @@ const (
 	errPatternUnderpricedTxPoolVariant = "underpriced"
 )
 
+// receiptPollInterval is a variable so tests can shorten it.
+var receiptPollInterval = 4 * time.Second
+
 const (
-	receiptPollInterval   = 4 * time.Second
 	percentBase           = 100
 	blockNumberRetryLimit = 3
 	minTipCap             = params.GWei      // minimum for MEV RPC compatibility
@@ -55,6 +57,10 @@ type RevertError struct {
 	Reason    string
 	Simulated bool
 	TxHash    string
+	// ReplaySucceeded is set when a mined transaction reverted but the same call
+	// succeeds against the block it was mined in. The call itself is valid, so the
+	// transaction ran out of gas: its limit was estimated on an earlier block.
+	ReplaySucceeded bool
 }
 
 // Error formats the revert reason for logging and wrapping.
@@ -151,10 +157,30 @@ func IsRevertError(err error) (*RevertError, bool) {
 // If MEVProtected=true and MEV clients configured: broadcast to all MEV RPCs in parallel,
 // retry MEV on send errors; after first successful submission, wait PendingTimeoutBlocks
 // then switch to eth_rpc for remaining retries.
+//
+// A transaction that reverts although its call succeeds on replay ran out of gas,
+// which happens when the cost of the call rises between the estimate and the block
+// it lands in (a fork that reprices gas activating in between, or state another
+// transaction changed). It is sent once more with a fresh estimate.
 func (m *TxManager) SendTransaction(ctx context.Context, opts *TxOpts) (*types.Receipt, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	receipt, err := m.sendOnce(ctx, opts)
+	revertErr, isRevert := IsRevertError(err)
+	if !isRevert || !revertErr.ReplaySucceeded || opts.GasLimit != 0 {
+		return receipt, err
+	}
+
+	logger.Warnw("Tx ran out of gas, sending again with a new estimate",
+		"hash", revertErr.TxHash,
+		"gasUsed", receipt.GasUsed)
+	return m.sendOnce(ctx, opts)
+}
+
+// sendOnce estimates gas, submits the transaction and waits for its receipt,
+// bumping the fee on a pending timeout.
+func (m *TxManager) sendOnce(ctx context.Context, opts *TxOpts) (*types.Receipt, error) {
 	from := m.signer.Address()
 
 	gasLimit, err := m.estimateGas(ctx, opts)
@@ -518,16 +544,19 @@ func (m *TxManager) handleReceipt(ctx context.Context, opts *TxOpts, tx *types.T
 		return receipt, nil
 	}
 
-	reason := m.replayForRevertReason(ctx, opts, receipt.BlockNumber)
+	reason, replaySucceeded := m.replayForRevertReason(ctx, opts, receipt.BlockNumber)
 	logger.Warnw("Tx reverted",
 		"hash", tx.Hash().Hex(),
 		"block", receipt.BlockNumber.Uint64(),
+		"gasUsed", receipt.GasUsed,
+		"gasLimit", tx.Gas(),
 		"reason", reason)
-	return receipt, &RevertError{Reason: reason, TxHash: tx.Hash().Hex()}
+	return receipt, &RevertError{Reason: reason, TxHash: tx.Hash().Hex(), ReplaySucceeded: replaySucceeded}
 }
 
 // replayForRevertReason re-executes the call to extract the revert reason.
-func (m *TxManager) replayForRevertReason(ctx context.Context, opts *TxOpts, blockNum *big.Int) string {
+// The second result is true when the call succeeds on replay.
+func (m *TxManager) replayForRevertReason(ctx context.Context, opts *TxOpts, blockNum *big.Int) (string, bool) {
 	from := m.signer.Address()
 	callMsg := ethereum.CallMsg{
 		From:  from,
@@ -538,9 +567,9 @@ func (m *TxManager) replayForRevertReason(ctx context.Context, opts *TxOpts, blo
 
 	_, err := m.client.CallContract(ctx, callMsg, blockNum)
 	if err == nil {
-		return "unknown (call succeeded on replay)"
+		return "out of gas (call succeeded on replay)", true
 	}
-	return m.ExtractRevertReason(err)
+	return m.ExtractRevertReason(err), false
 }
 
 // suggestGasFees returns suggested tip and fee cap, capped at maxFeePerGas.
