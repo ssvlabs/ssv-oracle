@@ -57,6 +57,8 @@ The oracle is event-driven, reacting to beacon chain finalization:
 
 **Finalization:** When beacon reports `checkpoint.Epoch = N`, epoch `N-1` is fully finalized. The oracle uses this to determine which targets can be committed.
 
+**Finalized block:** the execution block that the checkpoint's beacon block includes. Up to Fulu, that is the block's own execution payload. From Gloas on, a beacon block carries a builder's bid whose payload is revealed later or not at all, so the oracle takes the bid's `parent_block_hash` (the last execution block the chain included before it) and asks the execution node for its number.
+
 ### Cluster Updater
 
 Runs alongside the oracle (`--updater` flag) to update individual cluster balances on-chain:
