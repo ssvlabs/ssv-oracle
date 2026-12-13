@@ -4,7 +4,7 @@ This file provides guidance to Claude Code when working with this repository.
 
 ## Project Overview
 
-`ssv-oracle` is a Go 1.25 oracle client that publishes Merkle roots of SSV cluster effective balances to an onchain oracle contract.
+`ssv-oracle` is a Go 1.26 oracle client that publishes Merkle roots of SSV cluster effective balances to an onchain oracle contract.
 
 ## Development Commands
 
