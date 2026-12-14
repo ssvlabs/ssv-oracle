@@ -50,9 +50,10 @@ func (s *keystoreSigner) Address() common.Address {
 }
 
 // Close zeros out the private key (best-effort).
+// Go 1.26 deprecates direct use of D and has no other way to wipe a key.
 func (s *keystoreSigner) Close() error {
-	if s.privateKey != nil && s.privateKey.D != nil {
-		s.privateKey.D.SetInt64(0)
+	if s.privateKey != nil && s.privateKey.D != nil { //nolint:staticcheck // SA1019: wiping the key needs D
+		s.privateKey.D.SetInt64(0) //nolint:staticcheck // SA1019: wiping the key needs D
 	}
 	s.privateKey = nil
 	return nil
