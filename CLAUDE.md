@@ -49,12 +49,14 @@ Three sub-packages organized by responsibility:
 
 **eth/beacon/** - Beacon chain client:
 - Finalized checkpoint subscription (SSE)
+- Execution block of a checkpoint: the block's payload up to Fulu, the bid's `parent_block_hash` (resolved through the execution client) from Gloas on
 - Validator effective balance queries
 
 **eth/execution/** - Execution layer client:
 - Log fetching with adaptive batch sizing (AIMD algorithm)
 - Auto-adjusts batch size based on RPC responses
 - Block timestamp queries
+- Block number by hash
 - Chain ID and finalized block
 
 **eth/syncer/** - Event synchronization:

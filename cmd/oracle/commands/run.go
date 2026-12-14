@@ -121,7 +121,8 @@ func run(cmd *cobra.Command, _ []string) error {
 	}
 
 	beaconClient, err := beacon.New(ctx, beacon.ClientConfig{
-		URL: cfg.BeaconURL,
+		URL:             cfg.BeaconURL,
+		ExecutionClient: execClient,
 	})
 	if err != nil {
 		return fmt.Errorf("create beacon client: %w", err)
