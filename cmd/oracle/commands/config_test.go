@@ -415,6 +415,18 @@ func TestValidateURL(t *testing.T) {
 			wantErr: "",
 		},
 		{
+			name:    "valid bracketed IPv6",
+			value:   "http://[::1]:8545",
+			schemes: []string{"http", "https"},
+			wantErr: "",
+		},
+		{
+			name:    "bare IPv6 host",
+			value:   "http://::1:8545",
+			schemes: []string{"http", "https"},
+			wantErr: "invalid port",
+		},
+		{
 			name:    "empty",
 			value:   "",
 			schemes: []string{"http"},

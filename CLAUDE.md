@@ -37,6 +37,7 @@ ssv-oracle/
 ├── observability/      # OTel metrics setup (Prometheus exporter)
 ├── oracle/             # Main oracle loop
 ├── storage/            # SQLite storage layer
+├── tools/              # Pinned dev tools (govulncheck)
 ├── txmanager/          # Transaction lifecycle (gas, retries, cancellation)
 ├── updater/            # Cluster balance updater
 ├── wallet/             # Transaction signing (env, keystore)

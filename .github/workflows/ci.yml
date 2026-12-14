@@ -58,6 +58,5 @@ jobs:
         with:
           go-version-file: go.mod
 
-      # Version pinned by the tool directive in go.mod.
       - name: Run govulncheck
-        run: go tool govulncheck ./...
+        run: go tool -modfile=tools/go.mod govulncheck ./...

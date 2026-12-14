@@ -33,7 +33,7 @@ lint: ## Run linters
 	@echo "✓ golangci-lint passed"
 
 vuln: ## Scan for known vulnerabilities
-	go tool govulncheck ./...
+	go tool -modfile=tools/go.mod govulncheck ./...
 
 run: build ## Run oracle
 	./ssv-oracle run --config config.yaml

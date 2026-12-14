@@ -133,7 +133,10 @@ func validateURL(value, name string, schemes ...string) error {
 	}
 
 	parsed, err := url.Parse(value)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+	if err != nil {
+		return fmt.Errorf("invalid %s url: %w", name, err)
+	}
+	if parsed.Scheme == "" || parsed.Host == "" {
 		return fmt.Errorf("invalid %s url: %s", name, value)
 	}
 

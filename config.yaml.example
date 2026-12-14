@@ -11,6 +11,7 @@ log_level: "info"                     # debug, info, warn, error
 # Ethereum & Beacon Chain
 # ============================================================================
 
+# IPv6 hosts go in brackets, e.g. http://[::1]:8545.
 eth_rpc: "http://127.0.0.1:8545"       # Execution layer (HTTP)
 eth_ws_rpc: "ws://127.0.0.1:8546"      # Execution layer (WebSocket, required for --updater)
 beacon_url: "http://127.0.0.1:5052"    # Consensus layer
