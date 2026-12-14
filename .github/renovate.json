@@ -1,5 +1,12 @@
 {
   "extends": [
     "github>ssvlabs/shared-configs//renovate/renovate.json"
+  ],
+  "packageRules": [
+    {
+      "description": "Update go.mod's Go toolchain and the golang builder image in one PR",
+      "matchDepNames": ["go", "golang"],
+      "groupName": "go toolchain"
+    }
   ]
 }

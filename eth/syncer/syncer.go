@@ -392,4 +392,3 @@ func computeClusterIDFromEvent(eventData any) []byte {
 	}
 	return nil
 }
-

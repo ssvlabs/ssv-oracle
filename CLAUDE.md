@@ -4,7 +4,7 @@ This file provides guidance to Claude Code when working with this repository.
 
 ## Project Overview
 
-`ssv-oracle` is a Go 1.25 oracle client that publishes Merkle roots of SSV cluster effective balances to an onchain oracle contract.
+`ssv-oracle` is a Go 1.26 oracle client that publishes Merkle roots of SSV cluster effective balances to an onchain oracle contract.
 
 ## Development Commands
 
@@ -12,6 +12,7 @@ This file provides guidance to Claude Code when working with this repository.
 make build      # Build
 make test       # Test
 make lint       # Lint
+make vuln       # Vulnerability scan (govulncheck)
 make run        # Run oracle
 make run-all    # Run oracle with updater
 make fresh      # Fresh start (reset DB)
@@ -36,6 +37,7 @@ ssv-oracle/
 ├── observability/      # OTel metrics setup (Prometheus exporter)
 ├── oracle/             # Main oracle loop
 ├── storage/            # SQLite storage layer
+├── tools/              # Pinned dev tools (govulncheck)
 ├── txmanager/          # Transaction lifecycle (gas, retries, cancellation)
 ├── updater/            # Cluster balance updater
 ├── wallet/             # Transaction signing (env, keystore)

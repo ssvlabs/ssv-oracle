@@ -18,7 +18,7 @@ Off-chain oracle that publishes Merkle roots of SSV cluster effective balances t
 
 ## Quick Start
 
-**Prerequisites:** Go 1.25+, Ethereum execution client, Beacon node, funded wallet
+**Prerequisites:** Go 1.26+, Ethereum execution client, Beacon node, funded wallet
 
 ```bash
 # Setup
