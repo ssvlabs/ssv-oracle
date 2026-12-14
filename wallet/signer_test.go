@@ -303,6 +303,26 @@ func TestSignerClose(t *testing.T) {
 	}
 }
 
+//nolint:staticcheck // SA1019: the test reads D to check the wipe.
+func TestZeroKey(t *testing.T) {
+	key, err := crypto.HexToECDSA(testPrivateKeyHex)
+	if err != nil {
+		t.Fatalf("HexToECDSA failed: %v", err)
+	}
+	words := key.D.Bits() // shares D's backing array
+
+	zeroKey(key)
+
+	for i, w := range words {
+		if w != 0 {
+			t.Fatalf("word %d of the old scalar was not cleared", i)
+		}
+	}
+	if key.D.Sign() != 0 {
+		t.Errorf("D = %v after zeroKey, want 0", key.D)
+	}
+}
+
 // createTestTransaction creates a simple test transaction
 func createTestTransaction() *types.Transaction {
 	to := common.HexToAddress("0x0000000000000000000000000000000000000001")

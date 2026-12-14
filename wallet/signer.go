@@ -1,6 +1,7 @@
 package wallet
 
 import (
+	"crypto/ecdsa"
 	"math/big"
 
 	"github.com/ethereum/go-ethereum/common"
@@ -26,4 +27,16 @@ type Signer interface {
 	Sign(tx *types.Transaction, chainID *big.Int) (*types.Transaction, error)
 	Address() common.Address
 	Close() error
+}
+
+// zeroKey overwrites the words backing the private scalar D, then sets D to 0.
+// D.SetInt64(0) alone would only truncate D, leaving the old words in memory.
+//
+//nolint:staticcheck // SA1019: clearing D in place has no non-deprecated alternative.
+func zeroKey(key *ecdsa.PrivateKey) {
+	if key == nil || key.D == nil {
+		return
+	}
+	clear(key.D.Bits())
+	key.D.SetInt64(0)
 }

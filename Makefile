@@ -1,4 +1,4 @@
-.PHONY: help build test lint run run-all fresh fresh-all docker docker-run docker-stop clean
+.PHONY: help build test lint vuln run run-all fresh fresh-all docker docker-run docker-stop clean
 .DEFAULT_GOAL := help
 
 # Load .env file if it exists
@@ -31,6 +31,9 @@ lint: ## Run linters
 	@echo "✓ go fmt check passed"
 	@golangci-lint run ./...
 	@echo "✓ golangci-lint passed"
+
+vuln: ## Scan for known vulnerabilities
+	go tool govulncheck ./...
 
 run: build ## Run oracle
 	./ssv-oracle run --config config.yaml

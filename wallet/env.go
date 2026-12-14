@@ -51,9 +51,7 @@ func (s *envSigner) Address() common.Address {
 
 // Close zeros out the private key (best-effort).
 func (s *envSigner) Close() error {
-	if s.privateKey != nil && s.privateKey.D != nil {
-		s.privateKey.D.SetInt64(0)
-	}
+	zeroKey(s.privateKey)
 	s.privateKey = nil
 	return nil
 }
