@@ -69,9 +69,15 @@ Runs alongside the oracle (`--updater` flag) to update individual cluster balanc
 
 Clusters with unchanged balances are skipped to save gas.
 
+### Gas across the Gloas fork
+
+After the Gloas fork (EIP-7732), each `commitRoot` vote costs roughly 2–3× more gas, and the cost depends on the vote's position within the quorum: a vote estimated as a middle vote can land as the quorum-reaching one, which costs about 70% more than a middle vote (devnet measurement). Set `gas_buffer_percent: 100` so the gas limit covers that case. Nodes require the wallet to hold gas limit × `max_fee_per_gas_gwei` before accepting a transaction, so at 100% buffer a first vote needs about 0.075 ETH available at 100 gwei. With a smaller buffer the transaction can run out of gas; the oracle tries one resend with a fresh estimate, but the commit then lands one transaction later.
+
 ## Database
 
 SQLite at `./data/oracle.db`. Reset with `make db-reset`, `make fresh`, or `make fresh-all`.
+
+The database records the chain id but not the contract address. When the SSV contracts change (a redeploy on the same chain), start with a fresh database — set a new `db_path`, or stop the oracle and delete the old file (`make fresh`) — otherwise the oracle keeps the old contract's clusters and computes roots nobody else agrees with.
 
 **Backup:**
 ```bash
