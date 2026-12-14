@@ -9,11 +9,14 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"time"
 
 	"github.com/attestantio/go-eth2-client/api"
 	"github.com/attestantio/go-eth2-client/spec/phase0"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
+
+	"github.com/ssvlabs/ssv-oracle/logger"
 )
 
 const (
@@ -21,7 +24,33 @@ const (
 	maxBlockResponseBytes = 128 << 20
 	// maxErrorBodyBytes bounds how much of an error response is kept.
 	maxErrorBodyBytes = 1024
+	// executionLookupTimeout bounds the execution block lookup of one attempt.
+	// The lookup runs in the finalized checkpoint handler, so a node that never
+	// answers would otherwise hold back every later checkpoint.
+	executionLookupTimeout = 30 * time.Second
 )
+
+// blockCarries says what a block of a known fork carries: its execution
+// payload, or a bid for one.
+type blockCarries int
+
+const (
+	carriesPayload blockCarries = iota
+	carriesBid
+)
+
+// knownBlockVersions lists the forks whose block layout is known. A block of
+// one of them that carries the other fork's field is rejected. A version that
+// isn't listed is read by the fields it has, so a later fork that keeps the
+// layout doesn't stop the oracle.
+var knownBlockVersions = map[string]blockCarries{
+	"bellatrix": carriesPayload,
+	"capella":   carriesPayload,
+	"deneb":     carriesPayload,
+	"electra":   carriesPayload,
+	"fulu":      carriesPayload,
+	"gloas":     carriesBid,
+}
 
 // ExecutionBlockResolver resolves an execution block hash to its number.
 type ExecutionBlockResolver interface {
@@ -70,11 +99,23 @@ func (c *Client) executionBlockNumber(ctx context.Context, root phase0.Root) (ui
 	}
 
 	body := block.Data.Message.Body
+	if body.SignedExecutionPayloadBid != nil && body.ExecutionPayload != nil {
+		return 0, fmt.Errorf("%s block has both an execution payload and a payload bid", block.Version)
+	}
+	carries, known := knownBlockVersions[block.Version]
+	switch {
+	case known && carries == carriesPayload && body.SignedExecutionPayloadBid != nil:
+		return 0, fmt.Errorf("%s block has a payload bid, want an execution payload", block.Version)
+	case known && carries == carriesBid && body.ExecutionPayload != nil:
+		return 0, fmt.Errorf("%s block has an execution payload, want a payload bid", block.Version)
+	case !known && (body.SignedExecutionPayloadBid != nil || body.ExecutionPayload != nil):
+		logger.Warnw("Beacon block version is not known, reading it by its fields",
+			"version", block.Version,
+			"block", root.String())
+	}
+
 	switch {
 	case body.SignedExecutionPayloadBid != nil:
-		if body.ExecutionPayload != nil {
-			return 0, fmt.Errorf("%s block has both an execution payload and a payload bid", block.Version)
-		}
 		if body.SignedExecutionPayloadBid.Message == nil {
 			return 0, fmt.Errorf("%s block has an empty payload bid", block.Version)
 		}
@@ -82,7 +123,9 @@ func (c *Client) executionBlockNumber(ctx context.Context, root phase0.Root) (ui
 		if err != nil {
 			return 0, fmt.Errorf("%s block: parent block hash: %w", block.Version, err)
 		}
-		blockNum, err := c.execution.GetBlockNumberByHash(ctx, hash)
+		lookupCtx, cancel := context.WithTimeout(ctx, c.executionLookupTimeout())
+		defer cancel()
+		blockNum, err := c.execution.GetBlockNumberByHash(lookupCtx, hash)
 		if err != nil {
 			return 0, fmt.Errorf("resolve execution block %s: %w", hash, err)
 		}
@@ -99,6 +142,14 @@ func (c *Client) executionBlockNumber(ctx context.Context, root phase0.Root) (ui
 	default:
 		return 0, fmt.Errorf("%s block has no execution payload and no payload bid", block.Version)
 	}
+}
+
+// executionLookupTimeout returns the deadline of one execution block lookup.
+func (c *Client) executionLookupTimeout() time.Duration {
+	if c.lookupTimeout > 0 {
+		return c.lookupTimeout
+	}
+	return executionLookupTimeout
 }
 
 // fetchBlock reads a beacon block from the standard block endpoint, as JSON.

@@ -42,6 +42,8 @@ type Client struct {
 	httpClient  *http.Client
 	execution   ExecutionBlockResolver
 	retryConfig eth.RetryConfig
+	// lookupTimeout overrides executionLookupTimeout when set.
+	lookupTimeout time.Duration
 }
 
 // ClientConfig holds configuration for the beacon client.

@@ -116,6 +116,76 @@ func TestFetchCheckpoint_GloasResolverError(t *testing.T) {
 	require.True(t, IsRetriable(err), "the execution node may only be behind")
 }
 
+// hangingResolver answers only when the caller gives up.
+type hangingResolver struct{}
+
+func (hangingResolver) GetBlockNumberByHash(ctx context.Context, _ common.Hash) (uint64, error) {
+	<-ctx.Done()
+	return 0, ctx.Err()
+}
+
+func TestFetchCheckpoint_GloasLookupHasDeadline(t *testing.T) {
+	srv, _ := serveBlock(t, http.StatusOK, gloasBlock)
+	client := newTestClient(t, srv.URL, hangingResolver{})
+	client.lookupTimeout = 50 * time.Millisecond
+
+	done := make(chan error, 1)
+	go func() {
+		_, err := client.fetchCheckpoint(context.Background(), &apiv1.FinalizedCheckpointEvent{})
+		done <- err
+	}()
+
+	select {
+	case err := <-done:
+		require.ErrorIs(t, err, context.DeadlineExceeded)
+		require.True(t, IsRetriable(err), "the next attempt may reach the node")
+	case <-time.After(5 * time.Second):
+		t.Fatal("the lookup did not stop at its deadline")
+	}
+}
+
+func TestExecutionBlockNumber_VersionAndFields(t *testing.T) {
+	payload := `{"execution_payload":{"block_number":"42"}}`
+	bid := `{"signed_execution_payload_bid":{"message":{"parent_block_hash":"` + testParentHash + `"}}}`
+	block := func(version, body string) string {
+		return `{"version":"` + version + `","data":{"message":{"body":` + body + `}}}`
+	}
+	tests := []struct {
+		name        string
+		version     string
+		body        string
+		want        uint64
+		errContains string
+	}{
+		{"bellatrix with a payload", "bellatrix", payload, 42, ""},
+		{"fulu with a payload", "fulu", payload, 42, ""},
+		{"gloas with a bid", "gloas", bid, 7, ""},
+		{"fulu with a bid", "fulu", bid, 0, "fulu block has a payload bid"},
+		{"gloas with a payload", "gloas", payload, 0, "gloas block has an execution payload"},
+		// A fork this build doesn't know is read by the fields it has.
+		{"later fork with a bid", "heze", bid, 7, ""},
+		{"later fork with a payload", "heze", payload, 42, ""},
+		{"no version with a payload", "", payload, 42, ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, _ := serveBlock(t, http.StatusOK, block(tt.version, tt.body))
+			client := newTestClient(t, srv.URL, &fakeResolver{numbers: map[common.Hash]uint64{
+				common.HexToHash(testParentHash): 7,
+			}})
+
+			got, err := client.executionBlockNumber(context.Background(), phase0.Root{})
+			if tt.errContains != "" {
+				require.ErrorContains(t, err, tt.errContains)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, tt.want, got)
+		})
+	}
+}
+
 func TestExecutionBlockNumber_BadBlocks(t *testing.T) {
 	wrap := func(body string) string {
 		return `{"version":"gloas","data":{"message":{"body":` + body + `}}}`
