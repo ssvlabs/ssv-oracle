@@ -771,4 +771,3 @@ func (s *Storage) SetSyncMode(bulk bool) error {
 	`)
 	return err
 }
-
