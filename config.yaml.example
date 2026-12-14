@@ -73,7 +73,7 @@ wallet:
 # ============================================================================
 
 tx_policy:
-  gas_buffer_percent: 20               # Extra % added to gas estimates (0-100)
+  gas_buffer_percent: 20               # Extra % added to gas estimates (0-100); use 100 across the Gloas fork (see README)
   max_fee_per_gas_gwei: 420            # Hard cap on gas price (in Gwei)
   pending_timeout_blocks: 10           # Blocks before bumping gas on pending tx
   gas_bump_percent: 10                 # Gas price bump per attempt (min 10%)

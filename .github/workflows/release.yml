@@ -32,14 +32,28 @@ jobs:
           username: ssvlabs
           password: ${{ secrets.SSV_ORACLE_DOCKER_TOKEN }}
 
+      # Pre-release tags (v0.4.0-hoodi.0, v0.5.0-rc.1, ...) must not move
+      # "latest", which points at the latest stable (mainnet) release.
+      - name: Compute Docker tags
+        id: tags
+        run: |
+          TAGS="ssvlabs/ssv-oracle:${{ github.ref_name }}"
+          case "${{ github.ref_name }}" in
+            *-*) ;;
+            *) TAGS="$TAGS"$'\n'"ssvlabs/ssv-oracle:latest" ;;
+          esac
+          {
+            echo "tags<<EOF"
+            echo "$TAGS"
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Build and push
         uses: docker/build-push-action@v7.0.0
         with:
           context: .
           push: true
-          tags: |
-            ssvlabs/ssv-oracle:${{ github.ref_name }}
-            ssvlabs/ssv-oracle:latest
+          tags: ${{ steps.tags.outputs.tags }}
           build-args: |
             VERSION=${{ github.ref_name }}
             GIT_COMMIT=${{ github.sha }}

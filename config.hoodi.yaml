@@ -27,7 +27,10 @@ wallet:
 
 # Transaction Policy
 tx_policy:
-  gas_buffer_percent: 60
+  # 100: post-Gloas, a commitRoot vote estimated as a non-final vote can land
+  # as the quorum-reaching one, which costs ~70% more than the estimate
+  # (see "Gas across the Gloas fork" in the README).
+  gas_buffer_percent: 100
   max_fee_per_gas_gwei: 100
   pending_timeout_blocks: 10
   gas_bump_percent: 10

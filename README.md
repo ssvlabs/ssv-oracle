@@ -69,6 +69,10 @@ Runs alongside the oracle (`--updater` flag) to update individual cluster balanc
 
 Clusters with unchanged balances are skipped to save gas.
 
+### Gas across the Gloas fork
+
+After the Gloas fork (EIP-7732), each `commitRoot` vote costs roughly 2–3× more gas, and the cost depends on the vote's position within the quorum: a vote estimated as a non-final vote can land as the quorum-reaching one, which writes the root and costs the most (~70% more than the estimate). Set `gas_buffer_percent: 100` so the gas limit covers that case. With a smaller buffer the transaction can run out of gas; the oracle detects this and resends once with a fresh estimate, but the commit lands one transaction later.
+
 ## Database
 
 SQLite at `./data/oracle.db`. Reset with `make db-reset`, `make fresh`, or `make fresh-all`.
