@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 	"sync"
 	"time"
 
@@ -28,7 +30,6 @@ const (
 
 type beaconAPI interface {
 	eth2client.FinalityProvider
-	eth2client.SignedBeaconBlockProvider
 	eth2client.ValidatorsProvider
 	eth2client.EventsProvider
 	eth2client.BeaconBlockHeadersProvider
@@ -37,17 +38,26 @@ type beaconAPI interface {
 // Client wraps a beacon node client for fetching chain data.
 type Client struct {
 	beacon      beaconAPI
+	baseURL     *url.URL
+	httpClient  *http.Client
+	execution   ExecutionBlockResolver
 	retryConfig eth.RetryConfig
+	// lookupTimeout overrides executionLookupTimeout when set.
+	lookupTimeout time.Duration
 }
 
 // ClientConfig holds configuration for the beacon client.
 type ClientConfig struct {
-	URL         string
-	Timeout     time.Duration
-	RetryConfig *eth.RetryConfig // nil uses DefaultRetryConfig()
+	URL     string
+	Timeout time.Duration
+	// ExecutionClient resolves the execution block a Gloas beacon block builds on.
+	ExecutionClient ExecutionBlockResolver
+	RetryConfig     *eth.RetryConfig // nil uses DefaultRetryConfig()
 }
 
 // FinalizedCheckpoint represents a finalized beacon chain checkpoint.
+// BlockNum is the latest execution block that the checkpoint's beacon block
+// includes (see executionBlockNumber).
 type FinalizedCheckpoint struct {
 	Epoch     uint64
 	BlockNum  uint64
@@ -58,6 +68,14 @@ type FinalizedCheckpoint struct {
 func New(ctx context.Context, cfg ClientConfig) (*Client, error) {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = defaultBeaconTimeout
+	}
+	if cfg.ExecutionClient == nil {
+		return nil, errors.New("beacon client needs an execution client")
+	}
+
+	baseURL, err := parseBaseURL(cfg.URL)
+	if err != nil {
+		return nil, err
 	}
 
 	client, err := eth2http.New(ctx,
@@ -84,8 +102,25 @@ func New(ctx context.Context, cfg ClientConfig) (*Client, error) {
 
 	return &Client{
 		beacon:      client.(beaconAPI),
+		baseURL:     baseURL,
+		httpClient:  &http.Client{Timeout: cfg.Timeout},
+		execution:   cfg.ExecutionClient,
 		retryConfig: retryConfig,
 	}, nil
+}
+
+// parseBaseURL reads the beacon node address the way go-eth2-client does, so
+// both clients talk to the same node: an address without a scheme is HTTP.
+func parseBaseURL(address string) (*url.URL, error) {
+	if !strings.HasPrefix(address, "http") {
+		address = "http://" + address
+	}
+	baseURL, err := url.Parse(address)
+	if err != nil {
+		// The parse error prints the address, which may hold credentials.
+		return nil, errors.New("beacon node URL is not valid")
+	}
+	return baseURL, nil
 }
 
 // GetFinalizedEpoch returns the latest finalized checkpoint epoch.
@@ -105,14 +140,7 @@ func (c *Client) GetFinalizedEpoch(ctx context.Context) (uint64, error) {
 }
 
 func (c *Client) fetchCheckpoint(ctx context.Context, event *apiv1.FinalizedCheckpointEvent) (*FinalizedCheckpoint, error) {
-	blockResp, err := c.beacon.SignedBeaconBlock(ctx, &api.SignedBeaconBlockOpts{
-		Block: event.Block.String(),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("get beacon block: %w", err)
-	}
-
-	blockNum, err := blockResp.Data.ExecutionBlockNumber()
+	blockNum, err := c.executionBlockNumber(ctx, event.Block)
 	if err != nil {
 		return nil, fmt.Errorf("get execution block number: %w", err)
 	}

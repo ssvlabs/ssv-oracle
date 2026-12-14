@@ -11,6 +11,7 @@ import (
 
 	"github.com/ethereum/go-ethereum"
 	"github.com/ethereum/go-ethereum/common"
+	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/ethereum/go-ethereum/core/types"
 	"github.com/ethereum/go-ethereum/ethclient"
 	"github.com/ethereum/go-ethereum/rpc"
@@ -123,6 +124,31 @@ func (c *Client) GetHeadBlock(ctx context.Context) (uint64, error) {
 		return 0, fmt.Errorf("get head block: %w", err)
 	}
 	return result.Number.Uint64(), nil
+}
+
+// GetBlockNumberByHash returns the number of the block with the given hash.
+// It returns ethereum.NotFound if the node doesn't have the block. It makes a
+// single attempt: the caller decides whether to retry.
+func (c *Client) GetBlockNumberByHash(ctx context.Context, hash common.Hash) (uint64, error) {
+	// Only the fields read here are decoded, so a header layout that this
+	// go-ethereum version doesn't know can't fail the call.
+	var block *struct {
+		Number *hexutil.Uint64 `json:"number"`
+		Hash   common.Hash     `json:"hash"`
+	}
+	if err := c.rpcClient.CallContext(ctx, &block, "eth_getBlockByHash", hash, false); err != nil {
+		return 0, fmt.Errorf("get block by hash: %w", err)
+	}
+	if block == nil {
+		return 0, ethereum.NotFound
+	}
+	if block.Number == nil {
+		return 0, fmt.Errorf("block %s has no number", hash)
+	}
+	if block.Hash != hash {
+		return 0, fmt.Errorf("asked for block %s, got %s", hash, block.Hash)
+	}
+	return uint64(*block.Number), nil
 }
 
 // FetchLogs fetches logs in batches, calling the callback after each batch.
